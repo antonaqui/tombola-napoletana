@@ -48,7 +48,8 @@
     80% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.05); opacity: 0; } }
   #nuova.conferma { background: #ffd54a; border-color: #8a6d00; }
 
-  .gioco { display: grid; grid-template-columns: minmax(260px, 1fr) auto; gap: 24px; align-items: center; min-height: 100vh; padding: 16px 24px; }
+  /* padding-bottom: spazio per i comandi fissi in basso a sinistra, così non coprono Estrai */
+  .gioco { display: grid; grid-template-columns: minmax(260px, 1fr) auto; gap: 24px; align-items: center; min-height: 100vh; padding: 16px 24px 60px; }
   h1 { margin: 0; font-size: 2.1rem; }
 
   /* panariello: foto del cesto (cesto.png). Da fermo sta dritto sulla base */
@@ -100,35 +101,79 @@
   @keyframes svela { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   /* altezza fissa: la colonna non salta; il testo si rimpicciolisce solo quanto serve per starci (vedi adattaSmorfia) */
   #smorfia { font-size: 3.2rem; font-style: italic; height: 4.4rem; display: flex; align-items: center; justify-content: center; line-height: 1.1; margin: 14px 0 4px; }
-  #traduzione { margin: -4px 0 8px; height: 1.5em; font-size: 1.25rem; color: #555; }
+  #traduzione { margin: -4px 0 8px; height: 1.5em; font-size: 1.25rem; color: #555; white-space: nowrap; }
   #premio { margin: 0 0 10px; font-size: 1.4rem; }
   #avviso-tab { margin: -4px 0 10px; min-height: 1.3em; font-weight: bold; color: var(--tombolino-scuro); }
   #premio-nome { color: var(--tombolino-scuro); text-transform: uppercase; letter-spacing: .04em; }
+  /* schermi alti (TV, monitor grandi a schermo intero): la colonna di sinistra cresce insieme al tabellone */
+  @media (min-height: 1050px) {
+    h1 { font-size: 2.8rem; }
+    .panariello { width: 230px; height: 325px; }
+    #ombra-cesto { width: 250px; }
+    #estratto { width: 175px; height: 175px; margin: 20px auto 24px; }
+    #estratto .faccia { font-size: 5.5rem; }
+    #ombra { width: 185px; margin-top: -46px; }
+    #smorfia { font-size: 4.3rem; height: 6rem; }
+    #traduzione { font-size: 1.7rem; }
+    #contatore { font-size: 1.3rem; }
+    #premio { font-size: 1.9rem; }
+    #avviso-tab { font-size: 1.3rem; }
+    #estrai, #rigioca, #svela { font-size: 2rem; padding: 14px 44px; }
+  }
+  /* schermi bassi (portatili, proiettori 1366x768, 1280x720): la colonna di sinistra si stringe per stare tutta in altezza */
+  @media (max-height: 860px) {
+    h1 { font-size: 1.7rem; }
+    .panariello { width: 118px; height: 166px; margin-top: 6px; }
+    #ombra-cesto { width: 130px; }
+    #estratto { width: 96px; height: 96px; margin: 8px auto 12px; }
+    #estratto .faccia { font-size: 3rem; }
+    #ombra { width: 104px; margin-top: -30px; }
+    #smorfia { font-size: 2.6rem; height: 3.6rem; margin: 6px 0 2px; }
+    #premio { font-size: 1.2rem; margin-bottom: 6px; }
+    #estrai, #rigioca, #svela { font-size: 1.3rem; padding: 8px 28px; }
+  }
+  @media (max-height: 680px) {
+    h1 { font-size: 1.4rem; }
+    .panariello { width: 85px; height: 120px; }
+    #ombra-cesto { width: 95px; }
+    #estratto { width: 74px; height: 74px; margin: 6px auto 8px; }
+    #estratto .faccia { font-size: 2.3rem; }
+    #ombra { width: 80px; margin-top: -24px; }
+    #smorfia { font-size: 2.1rem; height: 3rem; }
+    #traduzione { font-size: 1rem; }
+    #contatore, #avviso-tab { margin-bottom: 4px; }
+  }
+  /* schermi stretti (telefono, tablet in verticale): colonna sopra, tabellone sotto a tutta larghezza */
+  @media (max-width: 820px) {
+    .gioco { grid-template-columns: minmax(0, 1fr); padding: 12px 8px 60px; } /* minmax(0,…): il testo lungo non allarga la pagina */
+    #tabellone { width: calc(100vw - 40px); }
+  }
   #contatore { margin: 0 0 8px; color: #555; }
   @media (prefers-reduced-motion: reduce) { #estratto.pop + #ombra, .panariello.giu, .panariello.scuoti, .panariello.torna, #estratto.pop, #smorfia.svela, #traduzione.svela, #annuncio.via, #annuncio.super.via { animation: none; } }
 
   /* tabellone: carta bianca, 6 blocchi da 15, numero e smorfia in ogni casella */
   .dx { background: var(--carta); padding: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
-  #tabellone { display: grid; grid-template-columns: repeat(10, 1fr); width: min(64vw, calc((100vh - 60px) * 1.3)); }
+  #tabellone { display: grid; grid-template-columns: repeat(10, 1fr); width: min(64vw, calc((100vh - 60px) * 1.3));
+    container-type: inline-size; } /* cqw = 1% della larghezza del tabellone: numeri, figure e nomi crescono con le caselle */
   #tabellone span { position: relative; aspect-ratio: 1.2; border: 1px solid var(--nero); margin: 0 -1px -1px 0; padding: 2px 4px; text-align: left;
     display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
-  #tabellone b { font-size: clamp(.9rem, 2vw, 1.7rem); line-height: 1; }
+  #tabellone b { font-size: 3.1cqw; line-height: 1; }
   /* figura della smorfia al centro della casella (emoji o disegno a tratto): il tombolino estratto ci va sopra */
   #tabellone .fig { position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%); width: 44%; height: 52%; display: flex; align-items: center; justify-content: center;
-    font-style: normal; font-size: clamp(.9rem, 2vw, 1.8rem); line-height: 1; }
+    font-style: normal; font-size: 3.3cqw; line-height: 1; }
   #tabellone .fig svg { width: 100%; height: 100%; fill: none; stroke: var(--nero); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   /* emoji velate, così non coprono numeri e nomi */
   #tabellone.emoji .fig { opacity: .65; filter: saturate(.85); }
   /* righe (o blocco, per la tombola) con cui il tabellone fa il premio in gioco */
   #tabellone span.vince { background: #f7dd8a; }
-  #tabellone small { font-size: clamp(.4rem, .75vw, .7rem); line-height: 1.05; }
+  #tabellone small { font-size: max(7px, 1.15cqw); line-height: 1.05; }
   #tabellone { grid-template-columns: repeat(5, minmax(0, 1fr)) 14px repeat(5, minmax(0, 1fr)); }
   #tabellone span:nth-child(10n+6) { grid-column-start: 7; }
   #tabellone span:nth-child(n+21):nth-child(-n+30), #tabellone span:nth-child(n+51):nth-child(-n+60) { margin-bottom: 14px; }
   /* stesso tombolino di quello estratto, in piccolo: appoggiato sopra il numero, inclinato come quello grande */
   #tabellone span.uscito::after { content: attr(data-n); position: absolute; left: 50%; top: 48%; z-index: 1; width: 2.3em; height: 2.3em; border-radius: 50%;
     transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center;
-    font-family: "Cooper Black", Rockwell, Georgia, serif; font-size: clamp(.8rem, 1.5vw, 1.3rem); color: #b3321f;
+    font-family: "Cooper Black", Rockwell, Georgia, serif; font-size: 2.3cqw; color: #b3321f;
     background: var(--faccia) center / 100% 100%; padding-bottom: .13em; box-shadow: 0 1px 0 #cfae7a, 0 2px 0 #b8935a, 0 3px 4px rgba(0,0,0,.35); }
   /* 6 e 9 con la stanghetta sotto, come sui tombolini veri */
   #tabellone span.uscito[data-n="6"]::after, #tabellone span.uscito[data-n="9"]::after, #estratto .sotto {
@@ -160,6 +205,7 @@
 <nav class="comandi">
   <button id="assegnato">Assegna premio</button>
   <button id="impostazioni">Impostazioni</button>
+  <button id="schermo">Schermo intero</button>
 </nav>
 <canvas id="festa" aria-hidden="true"></canvas>
 <div id="annuncio" aria-hidden="true"></div>
@@ -429,6 +475,12 @@ document.querySelectorAll('[name=figure]').forEach(r => {
   };
 });
 $('impostazioni').onclick = () => $('pannello').showModal();
+// schermo intero (nascosto dove il browser non lo permette, es. Safari su iPhone)
+$('schermo').hidden = !document.fullscreenEnabled;
+$('schermo').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+document.addEventListener('fullscreenchange', () => {
+  $('schermo').textContent = document.fullscreenElement ? 'Esci da schermo intero' : 'Schermo intero';
+});
 mostraFigure();
 
 function aggiornaContatore() { $('contatore').textContent = `${t('Estratti:')} ${drawn.length - (inAttesa ? 1 : 0)} / 90`; }
@@ -716,13 +768,13 @@ for (const w = document.createTreeWalker(document.querySelector('main'), NodeFil
   if (TESTI.en[k]) testiFissi.push([w.currentNode, w.currentNode.nodeValue, k]);
 }
 // parte dalla misura piena del CSS e scende a passi finché il testo entra nel riquadro
-function adattaSmorfia() {
-  const sm = $('smorfia');
-  sm.style.fontSize = '';
-  for (let px = parseFloat(getComputedStyle(sm).fontSize); px > 14 && (sm.scrollHeight > sm.clientHeight || sm.scrollWidth > sm.clientWidth);) {
-    px -= 2; sm.style.fontSize = px + 'px';
+function adatta(el, minimo) {
+  el.style.fontSize = '';
+  for (let px = parseFloat(getComputedStyle(el).fontSize); px > minimo && (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth);) {
+    px -= 1; el.style.fontSize = px + 'px';
   }
 }
+function adattaSmorfia() { adatta($('smorfia'), 14); adatta($('traduzione'), 10); }
 addEventListener('resize', adattaSmorfia);
 function mostraSmorfia() {
   const sm = $('smorfia'), estera = lingua !== 'it';
