@@ -32,7 +32,8 @@
   #festa { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
   #annuncio { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 11; pointer-events: none;
     font-size: 7rem; font-weight: bold; color: var(--tombolino-scuro); text-shadow: 0 4px 0 #fff, 0 8px 20px rgba(0,0,0,.35);
-    letter-spacing: .05em; text-transform: uppercase; visibility: hidden; }
+    letter-spacing: .05em; text-transform: uppercase; visibility: hidden;
+    width: max-content; max-width: 95vw; text-align: center; line-height: 1; } /* nomi lunghi (es. Three in a row) vanno a capo centrati */
   #annuncio.via { visibility: visible; animation: annuncio 2.4s ease-out forwards; }
   /* Tombola: scritta dorata più grande che pulsa più a lungo */
   #annuncio.super { font-size: 11rem; color: #f2c14e; text-shadow: 0 0 0 #9e2a1f, 0 5px 0 #9e2a1f, 0 10px 30px rgba(0,0,0,.45); }
@@ -95,15 +96,17 @@
     70% { transform: perspective(600px) translate3d(0, 8px, 0) rotateX(22deg) scale(1); }
     85% { transform: perspective(600px) translate3d(0, -8px, 0) rotateX(22deg) scale(1); }
     100% { transform: perspective(600px) translate3d(0, 0, 0) rotateX(22deg) scale(1); } }
-  #smorfia.svela { animation: svela .6s ease-out; }
+  #smorfia.svela, #traduzione.svela { animation: svela .6s ease-out; }
   @keyframes svela { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   /* altezza fissa: la colonna non salta; i nomi lunghi (es. 43) vanno più piccoli su due righe */
   #smorfia.lunga { font-size: 1.9rem; }
   #smorfia { font-size: 3.2rem; font-style: italic; height: 4.4rem; display: flex; align-items: center; justify-content: center; line-height: 1.1; margin: 14px 0 4px; }
+  #traduzione { margin: -4px 0 8px; height: 1.5em; font-size: 1.25rem; color: #555; }
   #premio { margin: 0 0 10px; font-size: 1.4rem; }
+  #avviso-tab { margin: -4px 0 10px; min-height: 1.3em; font-weight: bold; color: var(--tombolino-scuro); }
   #premio-nome { color: var(--tombolino-scuro); text-transform: uppercase; letter-spacing: .04em; }
   #contatore { margin: 0 0 8px; color: #555; }
-  @media (prefers-reduced-motion: reduce) { #estratto.pop + #ombra, .panariello.giu, .panariello.scuoti, .panariello.torna, #estratto.pop, #smorfia.svela, #annuncio.via, #annuncio.super.via { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #estratto.pop + #ombra, .panariello.giu, .panariello.scuoti, .panariello.torna, #estratto.pop, #smorfia.svela, #traduzione.svela, #annuncio.via, #annuncio.super.via { animation: none; } }
 
   /* tabellone: carta bianca, 6 blocchi da 15, numero e smorfia in ogni casella */
   .dx { background: var(--carta); padding: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
@@ -117,6 +120,8 @@
   #tabellone .fig svg { width: 100%; height: 100%; fill: none; stroke: var(--nero); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   /* emoji velate, così non coprono numeri e nomi */
   #tabellone.emoji .fig { opacity: .65; filter: saturate(.85); }
+  /* righe (o blocco, per la tombola) con cui il tabellone fa il premio in gioco */
+  #tabellone span.vince { background: #f7dd8a; }
   #tabellone small { font-size: clamp(.4rem, .75vw, .7rem); line-height: 1.05; }
   #tabellone { grid-template-columns: repeat(5, minmax(0, 1fr)) 14px repeat(5, minmax(0, 1fr)); }
   #tabellone span:nth-child(10n+6) { grid-column-start: 7; }
@@ -140,9 +145,11 @@
     <div id="ombra-cesto" aria-hidden="true"></div>
     <div id="estratto" class="vuoto" aria-hidden="true"><div class="faccia retro tombolino"></div><div class="faccia fronte tombolino"></div></div>
     <div id="ombra" aria-hidden="true"></div>
-    <p id="smorfia" aria-live="polite"></p>
+    <p id="smorfia" lang="nap" aria-live="polite"></p>
+    <p id="traduzione" lang="nap" aria-live="polite" hidden></p>
     <p id="contatore">Estratti: 0 / 90</p>
     <p id="premio" aria-live="polite">Si gioca per: <strong id="premio-nome">Ambo</strong></p>
+    <p id="avviso-tab" aria-live="polite"></p>
     <button id="estrai">Estrai</button>
     <button id="rigioca" hidden>Nuova partita</button>
   </section>
@@ -164,6 +171,14 @@
     <label><input type="radio" name="figure" value="emoji"> Emoji</label>
     <label><input type="radio" name="figure" value="nessuna"> Nessuna</label>
   </fieldset>
+  <fieldset>
+    <legend>Lingua</legend>
+    <label><input type="radio" name="lingua" value="it"> Italiano</label>
+    <label><input type="radio" name="lingua" value="en"> English</label>
+    <label><input type="radio" name="lingua" value="fr"> Français</label>
+  </fieldset>
+  <label><input type="checkbox" id="premia-tab"> Premia il tabellone</label>
+  <label><input type="checkbox" id="emoji-testo"> Emoji accanto alla smorfia</label>
   <label><input type="checkbox" id="suoni"> Suoni</label>
   <p><a class="bottone" href="cartelle.html" target="_blank">Stampa le cartelle</a></p>
   <p><button id="annulla-premio" class="bottone" disabled>Annulla l'ultimo premio</button></p>
@@ -183,6 +198,30 @@ const SMORFIA = ["",
   "L'ommo 'e merda", "'A maraviglia", "'O spitale", "'A rotta", "Pullecenella", "'A funtana", "'E diavule", "'A bella figliola", "'O mariuolo", "'A vocca",
   "'E sciure", "'A tavula 'mbandita", "'O maletiempo", "'A cchiesa", "Ll'aneme 'o priatorio", "'A puteca", "'E perucchie", "'E casecavalle", "'A vecchia", "'A paura"];
 
+// traduzione della smorfia: in inglese e francese va in grande, col napoletano piccolo tra parentesi
+const TRADUZIONI = {
+  en: ["",
+    "Italy", "The little one", "The cat", "The pig", "The hand", "The lady garden", "The little pot", "The Madonna", "The litter", "The beans",
+    "The little mice", "The soldier", "Saint Anthony", "The drunk", "The kid", "The butt", "The mishap", "The blood", "The laughter", "The party",
+    "The naked woman", "The madman", "The idiot", "The cops", "Christmas", "Little Annie", "The potty", "The boobs", "The willy", "The lieutenant's balls",
+    "The landlord", "The eel", "The age of Christ", "The head", "The birdie", "The castanets", "The monk", "The beating", "The noose", "The boredom",
+    "The knife", "The coffee", "The woman on the balcony", "The slammer", "The good wine", "The cash", "The dead man", "The talking dead man", "The piece of meat", "The bread",
+    "The garden", "The mother", "The old man", "The hat", "The music", "The fall", "The hunchback", "The scam", "The body hair", "He's moaning",
+    "The hunter", "The murder victim", "The bride", "The tailcoat", "The tears", "The two old maids", "The hanky-panky", "The soup", "Upside down", "The building",
+    "The scumbag", "The wonder", "The hospital", "The grotto", "Pulcinella", "The fountain", "The devils", "The pretty girl", "The thief", "The mouth",
+    "The flowers", "The feast", "The storm", "The church", "The souls in purgatory", "The shop", "The lice", "The caciocavallo cheeses", "The old lady", "The fright"],
+  fr: ["",
+    "L'Italie", "La fillette", "Le chat", "Le cochon", "La main", "La foufoune", "Le petit pot", "La Madone", "La portée", "Les haricots",
+    "Les souriceaux", "Le soldat", "Saint Antoine", "L'ivrogne", "Le gamin", "Le derrière", "La poisse", "Le sang", "Le fou rire", "La fête",
+    "La femme nue", "Le fou", "Le crétin", "Les flics", "Noël", "La petite Annette", "Le pot de chambre", "Les nénés", "Le zizi", "Les boules du lieutenant",
+    "Le propriétaire", "L'anguille", "L'âge du Christ", "La tête", "Le petit oiseau", "Les castagnettes", "Le moine", "La raclée", "La corde au cou", "L'ennui",
+    "Le couteau", "Le café", "La femme au balcon", "La taule", "Le bon vin", "Le fric", "Le mort", "Le mort qui parle", "Le morceau de viande", "Le pain",
+    "Le jardin", "La maman", "Le vieux", "Le chapeau", "La musique", "La chute", "Le bossu", "L'arnaque", "Les poils", "Il râle",
+    "Le chasseur", "La victime", "La mariée", "La redingote", "Les larmes", "Les deux vieilles filles", "La partie de jambes en l'air", "La soupe", "Sens dessus dessous", "L'immeuble",
+    "Le salaud", "La merveille", "L'hôpital", "La grotte", "Polichinelle", "La fontaine", "Les diables", "La jolie fille", "Le voleur", "La bouche",
+    "Les fleurs", "Le festin", "Le sale temps", "L'église", "Les âmes du purgatoire", "La boutique", "Les poux", "Les caciocavalli", "La vieille", "La frousse"]
+};
+
 let drawn = [];
 
 function drawNumber() {
@@ -196,6 +235,18 @@ function drawNumber() {
 
 function resetGame() { drawn = []; }
 
+// Il tabellone gioca come 6 cartelle: righe da 5 (riga r, metà h = 10r+5h+1..10r+5h+5), blocchi da 3 righe.
+// premio 0..3 = ambo..cinquina (servono premio+2 numeri usciti sulla stessa riga), 4 = tombola (blocco da 15 tutto uscito).
+// Restituisce le righe o i blocchi vincenti come liste di numeri.
+function vinciteTabellone(usciti, premio) {
+  const righe = [];
+  for (let r = 0; r < 9; r++) for (let h = 0; h < 2; h++) righe.push(Array.from({ length: 5 }, (_, i) => 10 * r + 5 * h + i + 1));
+  const esce = n => usciti.includes(n);
+  if (premio < 4) return righe.filter(x => x.filter(esce).length >= premio + 2);
+  const blocchi = [0, 1, 2].flatMap(b => [0, 1].map(h => righe.filter((_, i) => Math.floor(i / 6) === b && i % 2 === h).flat()));
+  return blocchi.filter(x => x.every(esce));
+}
+
 </script>
 
 <script>
@@ -208,12 +259,12 @@ for (let n = 1; n <= 90; n++) { const s = document.createElement('span'); s.id =
   tab.append(s); }
 
 // Figure della smorfia: emoji o disegni a tratto, per tutti i 90 numeri.
-const EMOJI = ['', '🍕', '👧', '🐈', '🐖', '✋', '👇', '🏺', '🙏', '👶', '🫘',
+const EMOJI = ['', '🇮🇹', '👧', '🐈', '🐖', '✋', '👇', '🏺', '🙏', '👶', '🫘',
   '🐭', '💂', '😇', '🥴', '👦', '🍑', '💥', '🩸', '😂', '🎉',
   '💃', '🤪', '🤡', '👮', '🎄', '👩', '🚽', '🍈', '👨‍👧', '🎖️',
   '🏠', '🐍', '✝️', '👤', '🐦', '🌰', '📿', '👊', '🪢', '🥱',
   '🔪', '☕', '🪟', '⛓️', '🍷', '💰', '💀', '👻', '🥩', '🍞',
-  '🌳', '👩‍👦', '👴', '🎩', '🎵', '🤕', '🍀', '📦', '💇', '😩',
+  '🌳', '👩‍👦', '👴', '🎩', '🎵', '🤕', '🍀', '📦', '🪒', '😩',
   '🏹', '⚰️', '👰', '🤵', '😭', '👯', '🦑', '🍲', '🙃', '🏛️',
   '💩', '😲', '🏥', '🕳️', '🎭', '⛲', '😈', '💄', '🦹', '👄',
   '💐', '🍽️', '⛈️', '⛪', '🔥', '🏪', '🐜', '🧀', '👵', '😱'];
@@ -331,7 +382,7 @@ document.querySelectorAll('[name=figure]').forEach(r => {
 $('impostazioni').onclick = () => $('pannello').showModal();
 mostraFigure();
 
-function aggiornaContatore() { $('contatore').textContent = `Estratti: ${drawn.length} / 90`; }
+function aggiornaContatore() { $('contatore').textContent = `${t('Estratti:')} ${drawn.length} / 90`; }
 
 $('estrai').onclick = () => {
   if (drawn.length === 90) return;
@@ -339,7 +390,7 @@ $('estrai').onclick = () => {
   const n = drawNumber(), mio = ++giro; // estratto subito: una "Nuova partita" durante l'animazione lo annulla via giro
   const lento = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   btn.disabled = true;
-  tomb.classList.add('vuoto'); sm.textContent = ''; sm.classList.remove('svela');
+  tomb.classList.add('vuoto'); sm.classList.remove('svela'); ultimo = 0; mostraSmorfia();
   cesto.classList.remove('giu', 'sottosopra', 'scuoti', 'torna'); void cesto.offsetWidth; cesto.classList.add('giu');
   const dopo = (ms, fn) => setTimeout(() => { if (mio === giro) fn(); }, lento ? ms : 0);
   dopo(600, () => {
@@ -352,9 +403,10 @@ $('estrai').onclick = () => {
       suonaCaduta(lento ? .7 : 0);
       dopo(1000, () => {
         cesto.classList.replace('sottosopra', 'torna');
-        sm.textContent = SMORFIA[n]; sm.classList.toggle('lunga', SMORFIA[n].length > 19); sm.classList.add('svela');
+        ultimo = n; mostraSmorfia(); sm.classList.add('svela');
         $('t' + n).classList.add('uscito');
         aggiornaContatore();
+        controllaTabellone();
         if (drawn.length === 90) mostraPremio();
         else btn.disabled = false;
       });
@@ -447,7 +499,7 @@ const LIVELLI = [
 function festa(nome) {
   const livello = Math.max(0, PREMI.indexOf(nome)), L = LIVELLI[livello], grande = livello === 4;
   const ann = $('annuncio');
-  ann.textContent = nome + '!';
+  ann.textContent = nomePremio(livello) + esclama();
   ann.style.fontSize = L.scritta;
   ann.classList.toggle('super', grande);
   const ridotto = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -497,17 +549,32 @@ function festa(nome) {
 }
 
 const PREMI = ['Ambo', 'Terno', 'Quaterna', 'Cinquina', 'Tombola'];
-let premio = 0;
+let premio = 0, premiaTab = true;
+try { premiaTab = localStorage.getItem('premiaTab') !== 'no'; } catch (e) {}
+$('premia-tab').checked = premiaTab;
+$('premia-tab').onchange = () => {
+  premiaTab = $('premia-tab').checked;
+  try { localStorage.setItem('premiaTab', premiaTab ? 'si' : 'no'); } catch (e) {}
+  controllaTabellone();
+};
+// se il tabellone ha fatto il premio in gioco: righe evidenziate e avviso; il premio si conferma con "Assegna premio"
+function controllaTabellone() {
+  document.querySelectorAll('#tabellone .vince').forEach(s => s.classList.remove('vince'));
+  const vinte = premiaTab && premio < PREMI.length ? vinciteTabellone(drawn, premio) : [];
+  vinte.flat().forEach(n => $('t' + n).classList.add('vince'));
+  $('avviso-tab').textContent = vinte.length ? `${t('Il tabellone fa')} ${nomePremio(premio)}${esclama()}` : '';
+}
 // a fine partita (tombola assegnata o 90 numeri usciti) Estrai lascia il posto a "Nuova partita"
 function mostraPremio() {
   const assegnatiTutti = premio >= PREMI.length, fine = assegnatiTutti || drawn.length === 90;
-  if (!assegnatiTutti) $('premio-nome').textContent = PREMI[premio];
+  if (!assegnatiTutti) $('premio-nome').textContent = nomePremio(premio);
   $('premio').hidden = assegnatiTutti;
   $('assegnato').disabled = assegnatiTutti;
   $('annulla-premio').disabled = premio === 0;
   $('annulla-premio').textContent = premio ? `Annulla il premio: ${PREMI[premio - 1]}` : "Annulla l'ultimo premio";
   $('estrai').hidden = fine;
   $('rigioca').hidden = !fine;
+  controllaTabellone();
 }
 $('annulla-premio').onclick = () => { if (premio > 0) { premio--; mostraPremio(); } }; // per un premio assegnato per errore
 $('assegnato').onclick = () => { if (premio < PREMI.length) festa(PREMI[premio]); premio++; mostraPremio(); };
@@ -529,7 +596,7 @@ function nuovaPartita() {
   resetGame(); giro++; premio = 0; mostraPremio();
   $('panariello').classList.remove('giu', 'sottosopra', 'scuoti', 'torna');
   $('estratto').classList.add('vuoto'); $('estratto').querySelectorAll('.faccia').forEach(f => { f.textContent = ''; });
-  $('smorfia').textContent = '';
+  ultimo = 0; mostraSmorfia();
   document.querySelectorAll('#tabellone .uscito').forEach(s => s.classList.remove('uscito'));
   aggiornaContatore();
   $('estrai').disabled = false;
@@ -547,6 +614,62 @@ addEventListener('mousemove', () => {
   clearTimeout(cursoreTimer);
   cursoreTimer = setTimeout(() => document.body.classList.add('senza-cursore'), 2000);
 });
+
+// Lingua: in italiano solo la smorfia napoletana; in inglese e francese la traduzione in grande e il napoletano piccolo tra parentesi.
+// Tradotti solo i testi di gioco (partendo dall'italiano scritto nell'HTML); il menu Impostazioni resta in italiano.
+const TESTI = {
+  en: { 'Tombola napoletana': 'Neapolitan Tombola', 'Estratti:': 'Drawn:', 'Si gioca per:': 'Playing for:',
+    'Tabellone': 'Board', 'Il tabellone fa': 'The board gets' },
+  fr: { 'Tombola napoletana': 'Tombola napolitaine', 'Estratti:': 'Numéros tirés :', 'Si gioca per:': 'On joue pour :',
+    'Tabellone': 'Tableau', 'Il tabellone fa': 'Le tableau fait' }
+};
+let lingua = new URLSearchParams(location.search).get('lang'), ultimo = 0, emojiTesto = true;
+try { lingua = lingua || localStorage.getItem('lingua'); emojiTesto = localStorage.getItem('emojiTesto') !== 'no'; } catch (e) {}
+lingua = lingua || navigator.language.slice(0, 2);
+if (!['it', 'en', 'fr'].includes(lingua)) lingua = 'it';
+const t = s => (TESTI[lingua] || {})[s] || s;
+// nomi dei premi per il pubblico; il menu Impostazioni usa sempre quelli italiani (PREMI)
+const NOMI_PREMI = { en: ['Two in a row', 'Three in a row', 'Four in a row', 'Five in a row', 'Full house'],
+  fr: ['Ambe', 'Terne', 'Quaterne', 'Quine', 'Carton plein'] };
+const nomePremio = i => (NOMI_PREMI[lingua] || PREMI)[i];
+const esclama = () => lingua === 'fr' ? ' !' : '!'; // in francese spazio prima del punto esclamativo
+const testiFissi = []; // [nodo di testo, testo italiano originale, chiave]
+for (const w = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT); w.nextNode();) {
+  const k = w.currentNode.nodeValue.trim();
+  if (TESTI.en[k]) testiFissi.push([w.currentNode, w.currentNode.nodeValue, k]);
+}
+function mostraSmorfia() {
+  const sm = $('smorfia'), estera = lingua !== 'it';
+  const testo = ultimo ? (estera ? TRADUZIONI[lingua][ultimo] : SMORFIA[ultimo]) : '';
+  sm.textContent = testo && emojiTesto ? `${EMOJI[ultimo]} ${testo}` : testo;
+  sm.lang = estera ? lingua : 'nap';
+  sm.classList.toggle('lunga', testo.length > 19);
+  $('traduzione').textContent = estera && ultimo ? `(${SMORFIA[ultimo]})` : '';
+}
+function applicaLingua() {
+  document.documentElement.lang = lingua;
+  document.title = t('Tombola napoletana');
+  testiFissi.forEach(([nodo, it, k]) => { nodo.nodeValue = it.replace(k, t(k)); });
+  document.querySelector('.dx').setAttribute('aria-label', t('Tabellone'));
+  $('traduzione').hidden = lingua === 'it';
+  for (let n = 1; n <= 90; n++) $('t' + n).title = lingua === 'it' ? '' : TRADUZIONI[lingua][n];
+  aggiornaContatore(); mostraSmorfia(); mostraPremio();
+}
+document.querySelectorAll('[name=lingua]').forEach(r => {
+  r.checked = r.value === lingua;
+  r.onchange = () => {
+    lingua = r.value;
+    try { localStorage.setItem('lingua', lingua); } catch (e) {}
+    applicaLingua();
+  };
+});
+$('emoji-testo').checked = emojiTesto;
+$('emoji-testo').onchange = () => {
+  emojiTesto = $('emoji-testo').checked;
+  try { localStorage.setItem('emojiTesto', emojiTesto ? 'si' : 'no'); } catch (e) {}
+  mostraSmorfia();
+};
+applicaLingua();
 
 addEventListener('beforeunload', e => { if (drawn.length) { e.preventDefault(); e.returnValue = ''; } });
 
