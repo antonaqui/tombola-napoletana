@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tombola napoletana</title>
+<style>
+  :root { --faccia: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><filter id='g' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.012 .3' numOctaves='3' seed='7'/><feColorMatrix values='0 0 0 0 .55 0 0 0 0 .38 0 0 0 0 .18 0 0 0 .55 -.2'/></filter><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='2'/><feDisplacementMap in='SourceGraphic' scale='1.8'/></filter><clipPath id='c'><circle cx='50' cy='50' r='50'/></clipPath></defs><circle cx='50' cy='50' r='50' fill='%23f0e0bf'/><rect width='100' height='100' filter='url(%23g)' clip-path='url(%23c)'/><circle cx='50' cy='50' r='43' fill='none' stroke='%23c62a20' stroke-width='14' filter='url(%23p)' clip-path='url(%23c)'/></svg>");
+    --tombolino: #c4372a; --tombolino-scuro: #9e2a1f; --legno: #dcc196; --fucsia: #c2185b;
+    --tavolo: #eef0f6; --carta: #fff; --nero: #151515; }
+  * { box-sizing: border-box; }
+  body.senza-cursore, body.senza-cursore * { cursor: none !important; }
+  body { margin: 0; color: var(--nero); font-family: Georgia, "Times New Roman", serif; text-align: center; background: var(--tavolo); }
+  button { font: inherit; font-size: 1.15rem; padding: 10px 22px; margin: 6px; border: 2px solid var(--nero); border-radius: 10px; background: var(--carta); color: var(--nero); cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--fucsia); outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  #estrai, #rigioca { background: var(--tombolino-scuro); border-color: var(--tombolino-scuro); color: #fff; font-size: 1.5rem; padding: 12px 36px; }
+  /* in basso a sinistra, fuori dal gioco */
+  /* comandi in basso a sinistra */
+  .comandi { position: fixed; left: 16px; bottom: 16px; display: flex; gap: 8px; }
+  .comandi button, .bottone { margin: 0; font-size: .9rem; padding: 6px 12px; border: 1.5px solid var(--nero); border-radius: 10px;
+    background: var(--carta); color: var(--nero); text-decoration: none; display: inline-block; }
+  .bottone:focus-visible { outline: 3px solid var(--fucsia); outline-offset: 2px; }
+  /* pannello Impostazioni */
+  #pannello { border: 2px solid var(--nero); border-radius: 12px; padding: 20px 28px; text-align: left; font-size: 1.1rem; }
+  #pannello::backdrop { background: rgba(0,0,0,.35); }
+  #pannello h2 { margin: 0 0 12px; }
+  #pannello fieldset { border: 1px solid #bbb; border-radius: 8px; margin: 0 0 16px; }
+  #pannello label { display: block; padding: 4px 0; cursor: pointer; }
+  #pannello form { text-align: right; margin: 0; }
+  /* festa per il premio: scritta grande al centro + coriandoli */
+  #festa { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  #annuncio { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 11; pointer-events: none;
+    font-size: 7rem; font-weight: bold; color: var(--tombolino-scuro); text-shadow: 0 4px 0 #fff, 0 8px 20px rgba(0,0,0,.35);
+    letter-spacing: .05em; text-transform: uppercase; visibility: hidden; }
+  #annuncio.via { visibility: visible; animation: annuncio 2.4s ease-out forwards; }
+  /* Tombola: scritta dorata più grande che pulsa più a lungo */
+  #annuncio.super { font-size: 11rem; color: #f2c14e; text-shadow: 0 0 0 #9e2a1f, 0 5px 0 #9e2a1f, 0 10px 30px rgba(0,0,0,.45); }
+  #annuncio.super.via { animation: entra 1.2s ease-out, pulsa .6s ease-in-out 1.2s 8 alternate, sfuma .8s ease-in 6s forwards; }
+  @keyframes pulsa { from { transform: translate(-50%, -50%) scale(1); } to { transform: translate(-50%, -50%) scale(1.12) rotate(-2deg); } }
+  @keyframes sfuma { to { opacity: 0; } }
+  @keyframes entra { 0% { transform: translate(-50%, -50%) scale(.2) rotate(-10deg); opacity: 0; }
+    60% { transform: translate(-50%, -50%) scale(1.2) rotate(4deg); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); } }
+  @keyframes annuncio { 0% { transform: translate(-50%, -50%) scale(.2) rotate(-8deg); opacity: 0; }
+    15% { transform: translate(-50%, -50%) scale(1.15) rotate(3deg); opacity: 1; }
+    25% { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+    80% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.05); opacity: 0; } }
+  #nuova.conferma { background: #ffd54a; border-color: #8a6d00; }
+
+  .gioco { display: grid; grid-template-columns: minmax(260px, 1fr) auto; gap: 24px; align-items: center; min-height: 100vh; padding: 16px 24px; }
+  h1 { margin: 0; font-size: 2.1rem; }
+
+  /* panariello: foto del cesto (cesto.png). Da fermo sta dritto sulla base */
+  .panariello { width: 173px; height: 244px; margin: 16px auto 0; transform-origin: 50% 55%; }
+  .panariello img { width: 100%; height: 100%; display: block; }
+  #ombra-cesto { width: 190px; height: 22px; margin: -16px auto 0; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,.16), rgba(0,0,0,0) 70%);
+    position: relative; z-index: -1; transition: opacity .2s; }
+  .panariello:is(.giu, .sottosopra, .torna) + #ombra-cesto { opacity: 0; }
+  /* come il gesto vero: si capovolge (punta in giù), si scuote a testa in giù finché esce il tombolino, poi torna dritto */
+  .panariello.giu { animation: capovolgi .6s ease-in-out forwards; }
+  .panariello.sottosopra { transform: rotate(180deg); }
+  .panariello.scuoti { animation: scuoti 1.6s ease-in-out; }
+  .panariello.torna { animation: raddrizza .6s ease-in-out; }
+  @keyframes capovolgi { from { transform: rotate(0deg); } to { transform: rotate(180deg); } }
+  @keyframes raddrizza { from { transform: rotate(180deg); } to { transform: rotate(360deg); } }
+  @keyframes scuoti {
+    0%, 100% { transform: rotate(180deg) translateY(0); }
+    12% { transform: rotate(180deg) translateY(-10px); } 24% { transform: rotate(180deg) translateY(6px); }
+    36% { transform: rotate(180deg) translateY(-12px); } 48% { transform: rotate(180deg) translateY(8px); }
+    60% { transform: rotate(180deg) translateY(-14px); } 72% { transform: rotate(180deg) translateY(10px); }
+    84% { transform: rotate(180deg) translateY(-8px); } }
+
+  /* tombolino: faccia di legno chiaro, bordo e numero rossi, fianco di legno */
+  .tombolino { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-family: "Cooper Black", Rockwell, Georgia, serif;
+    color: #b3321f; background: var(--faccia) center / 100% 100%; padding-bottom: .13em; /* le cifre di Cooper Black stanno basse */ }
+  /* tombolino grande in 3D vero: faccia, retro e 13 dischi di legno in mezzo fanno lo spessore */
+  #estratto { position: relative; display: block; width: 130px; height: 130px; margin: 14px auto 18px; transform-style: preserve-3d;
+    transform: perspective(600px) rotateX(22deg); }
+  #estratto > * { position: absolute; inset: 0; border-radius: 50%; }
+  #estratto .faccia { font-size: 4.1rem; backface-visibility: hidden; }
+  #estratto .fronte { transform: translateZ(7px); }
+  #estratto .retro { transform: rotateX(180deg) translateZ(7px); }
+  #estratto i { background: #cfae7a; border: 2px solid #b8935a; transform: translateZ(var(--z)); }
+  #estratto.vuoto { visibility: hidden; }
+  /* ombra sul tavolo: cresce e si scurisce mentre il tombolino arriva */
+  #ombra { position: relative; z-index: -1; width: 140px; height: 30px; margin: -38px auto 8px; border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(0,0,0,.4), rgba(0,0,0,0) 70%); }
+  #estratto.vuoto + #ombra { visibility: hidden; }
+  #estratto.pop + #ombra { animation: ombra 1s ease-in; }
+  @keyframes ombra { 0% { transform: scale(.2); opacity: .2; } 70% { transform: scale(1.05); opacity: 1; } 85% { transform: scale(.9); } 100% { transform: scale(1); } }
+  /* il tombolino cade dalla punta del panariello capovolto girando su se stesso (numero su tutte e due le facce) e rimbalza */
+  #estratto.pop { animation: pop 1s ease-in; }
+  @keyframes pop {
+    0% { transform: perspective(600px) translate3d(0, -60px, 0) rotateX(-698deg) scale(.2); }
+    70% { transform: perspective(600px) translate3d(0, 8px, 0) rotateX(22deg) scale(1); }
+    85% { transform: perspective(600px) translate3d(0, -8px, 0) rotateX(22deg) scale(1); }
+    100% { transform: perspective(600px) translate3d(0, 0, 0) rotateX(22deg) scale(1); } }
+  #smorfia.svela { animation: svela .6s ease-out; }
+  @keyframes svela { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  /* altezza fissa: la colonna non salta; i nomi lunghi (es. 43) vanno più piccoli su due righe */
+  #smorfia.lunga { font-size: 1.9rem; }
+  #smorfia { font-size: 3.2rem; font-style: italic; height: 4.4rem; display: flex; align-items: center; justify-content: center; line-height: 1.1; margin: 14px 0 4px; }
+  #premio { margin: 0 0 10px; font-size: 1.4rem; }
+  #premio-nome { color: var(--tombolino-scuro); text-transform: uppercase; letter-spacing: .04em; }
+  #contatore { margin: 0 0 8px; color: #555; }
+  @media (prefers-reduced-motion: reduce) { #estratto.pop + #ombra, .panariello.giu, .panariello.scuoti, .panariello.torna, #estratto.pop, #smorfia.svela, #annuncio.via, #annuncio.super.via { animation: none; } }
+
+  /* tabellone: carta bianca, 6 blocchi da 15, numero e smorfia in ogni casella */
+  .dx { background: var(--carta); padding: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+  #tabellone { display: grid; grid-template-columns: repeat(10, 1fr); width: min(64vw, calc((100vh - 60px) * 1.3)); }
+  #tabellone span { position: relative; aspect-ratio: 1.2; border: 1px solid var(--nero); margin: 0 -1px -1px 0; padding: 2px 4px; text-align: left;
+    display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+  #tabellone b { font-size: clamp(.9rem, 2vw, 1.7rem); line-height: 1; }
+  /* figura della smorfia al centro della casella (emoji o disegno a tratto): il tombolino estratto ci va sopra */
+  #tabellone .fig { position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%); width: 44%; height: 52%; display: flex; align-items: center; justify-content: center;
+    font-style: normal; font-size: clamp(.9rem, 2vw, 1.8rem); line-height: 1; }
+  #tabellone .fig svg { width: 100%; height: 100%; fill: none; stroke: var(--nero); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  /* emoji velate, così non coprono numeri e nomi */
+  #tabellone.emoji .fig { opacity: .65; filter: saturate(.85); }
+  #tabellone small { font-size: clamp(.4rem, .75vw, .7rem); line-height: 1.05; }
+  #tabellone { grid-template-columns: repeat(5, minmax(0, 1fr)) 14px repeat(5, minmax(0, 1fr)); }
+  #tabellone span:nth-child(10n+6) { grid-column-start: 7; }
+  #tabellone span:nth-child(n+21):nth-child(-n+30), #tabellone span:nth-child(n+51):nth-child(-n+60) { margin-bottom: 14px; }
+  /* stesso tombolino di quello estratto, in piccolo: appoggiato sopra il numero, inclinato come quello grande */
+  #tabellone span.uscito::after { content: attr(data-n); position: absolute; left: 50%; top: 48%; z-index: 1; width: 2.3em; height: 2.3em; border-radius: 50%;
+    transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center;
+    font-family: "Cooper Black", Rockwell, Georgia, serif; font-size: clamp(.8rem, 1.5vw, 1.3rem); color: #b3321f;
+    background: var(--faccia) center / 100% 100%; padding-bottom: .13em; box-shadow: 0 1px 0 #cfae7a, 0 2px 0 #b8935a, 0 3px 4px rgba(0,0,0,.35); }
+  /* 6 e 9 con la stanghetta sotto, come sui tombolini veri */
+  #tabellone span.uscito[data-n="6"]::after, #tabellone span.uscito[data-n="9"]::after, #estratto .sotto {
+    text-decoration: underline; text-decoration-thickness: .1em; text-underline-offset: .1em; text-decoration-skip-ink: none; }
+
+</style>
+</head>
+<body>
+<main class="gioco">
+  <section>
+    <h1>Tombola napoletana</h1>
+    <div class="panariello" id="panariello" aria-hidden="true"><img src="cesto.png" alt=""></div>
+    <div id="ombra-cesto" aria-hidden="true"></div>
+    <div id="estratto" class="vuoto" aria-hidden="true"><div class="faccia retro tombolino"></div><div class="faccia fronte tombolino"></div></div>
+    <div id="ombra" aria-hidden="true"></div>
+    <p id="smorfia" aria-live="polite"></p>
+    <p id="contatore">Estratti: 0 / 90</p>
+    <p id="premio" aria-live="polite">Si gioca per: <strong id="premio-nome">Ambo</strong></p>
+    <button id="estrai">Estrai</button>
+    <button id="rigioca" hidden>Nuova partita</button>
+  </section>
+  <section class="dx" aria-label="Tabellone">
+    <div id="tabellone"></div>
+  </section>
+</main>
+<nav class="comandi">
+  <button id="assegnato">Assegna premio</button>
+  <button id="impostazioni">Impostazioni</button>
+</nav>
+<canvas id="festa" aria-hidden="true"></canvas>
+<div id="annuncio" aria-hidden="true"></div>
+<dialog id="pannello">
+  <h2>Impostazioni</h2>
+  <fieldset>
+    <legend>Figure sul tabellone</legend>
+    <label><input type="radio" name="figure" value="disegni"> Disegni</label>
+    <label><input type="radio" name="figure" value="emoji"> Emoji</label>
+    <label><input type="radio" name="figure" value="nessuna"> Nessuna</label>
+  </fieldset>
+  <label><input type="checkbox" id="suoni"> Suoni</label>
+  <p><a class="bottone" href="cartelle.html" target="_blank">Stampa le cartelle</a></p>
+  <p><button id="annulla-premio" class="bottone" disabled>Annulla l'ultimo premio</button></p>
+  <p><button id="nuova" class="bottone">Ricomincia la partita</button></p>
+  <form method="dialog"><button class="bottone">Chiudi</button></form>
+</dialog>
+
+<script id="logic">
+const SMORFIA = ["",
+  "L'Italia", "'A piccerella", "'A jatta", "'O puorco", "'A mano", "Chella che guarda 'nterra", "'O vasetto", "'A Maronna", "'A figliata", "'E fasule",
+  "'E suricille", "'O surdato", "Sant'Antonio", "'O 'mbriaco", "'O guaglione", "'O culo", "'A disgrazzia", "'O sanghe", "'A resata", "'A festa",
+  "'A femmena annura", "'O pazzo", "'O scemo", "'E gguardie", "Natale", "Nanninella", "'O cantero", "'E zzizze", "'O pate d''e criature", "'E palle d''o tenente",
+  "'O padrone 'e casa", "'O capitone", "L'anne 'e Cristo", "'A capa", "L'aucelluzzo", "'E ccastagnelle", "'O monaco", "'E mmazzate", "'A funa 'nganna", "'A noia",
+  "'O curtiello", "'O ccafè", "'A femmena 'ncopp' 'o balcone", "'E ccancelle", "'O vino bbuono", "'E denare", "'O muorto", "'O muorto che parla", "'O piezzo 'e carne", "'O ppane",
+  "'O ciardino", "'A mamma", "'O viecchio", "'O cappiello", "'A museca", "'A caruta", "'O scartellato", "'O paccotto", "'E pile", "Se lamenta",
+  "'O cacciatore", "'O muorto acciso", "'A sposa", "'A sciammeria", "'O chianto", "'E ddoje zetelle", "'O totaro dint' 'a chitarra", "'A zuppa cotta", "Sott'e 'ncoppa", "'O palazzo",
+  "L'ommo 'e merda", "'A maraviglia", "'O spitale", "'A rotta", "Pullecenella", "'A funtana", "'E diavule", "'A bella figliola", "'O mariuolo", "'A vocca",
+  "'E sciure", "'A tavula 'mbandita", "'O maletiempo", "'A cchiesa", "Ll'aneme 'o priatorio", "'A puteca", "'E perucchie", "'E casecavalle", "'A vecchia", "'A paura"];
+
+let drawn = [];
+
+function drawNumber() {
+  const left = [];
+  for (let n = 1; n <= 90; n++) if (!drawn.includes(n)) left.push(n);
+  if (!left.length) return null;
+  const n = left[Math.floor(Math.random() * left.length)];
+  drawn.push(n);
+  return n;
+}
+
+function resetGame() { drawn = []; }
+
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const tab = $('tabellone');
+for (let z = -6; z <= 6; z++) $('estratto').append(Object.assign(document.createElement('i'), { style: `--z:${z}px` }));
+for (let n = 1; n <= 90; n++) { const s = document.createElement('span'); s.id = 't' + n; s.dataset.n = n;
+  s.append(Object.assign(document.createElement('b'), { textContent: n }), Object.assign(document.createElement('i'), { className: 'fig' }),
+    Object.assign(document.createElement('small'), { textContent: SMORFIA[n] }));
+  tab.append(s); }
+
+// Figure della smorfia: emoji o disegni a tratto, per tutti i 90 numeri.
+const EMOJI = ['', '🍕', '👧', '🐈', '🐖', '✋', '👇', '🏺', '🙏', '👶', '🫘',
+  '🐭', '💂', '😇', '🥴', '👦', '🍑', '💥', '🩸', '😂', '🎉',
+  '💃', '🤪', '🤡', '👮', '🎄', '👩', '🚽', '🍈', '👨‍👧', '🎖️',
+  '🏠', '🐍', '✝️', '👤', '🐦', '🌰', '📿', '👊', '🪢', '🥱',
+  '🔪', '☕', '🪟', '⛓️', '🍷', '💰', '💀', '👻', '🥩', '🍞',
+  '🌳', '👩‍👦', '👴', '🎩', '🎵', '🤕', '🍀', '📦', '💇', '😩',
+  '🏹', '⚰️', '👰', '🤵', '😭', '👯', '🦑', '🍲', '🙃', '🏛️',
+  '💩', '😲', '🏥', '🕳️', '🎭', '⛲', '😈', '💄', '🦹', '👄',
+  '💐', '🍽️', '⛈️', '⛪', '🔥', '🏪', '🐜', '🧀', '👵', '😱'];
+const DISEGNI = {
+  1: '<path d="M14 4l6 2 2 5 4 3 3 6 5 4 2 3-3 1-3-3-2 1 1 4-2 3-3-1 1-4-3-3-4-5-4-4-2-5z"/><path d="M17 34l5-1 2 2-4 2z"/><path d="M8 22l3-1 1 5-3 1z"/>',
+  2: '<circle cx="20" cy="11" r="5"/><path d="M15 9c-3 0-4 3-3 5M25 9c3 0 4 3 3 5"/><path d="M17 16l-5 14h16l-5-14"/><path d="M17 30v6M23 30v6M16 20l-4 4M24 20l4 4"/>',
+  6: '<path d="M8 16c4-5 20-5 24 0-4 5-20 5-24 0z"/><circle cx="20" cy="17" r="3"/><path d="M20 24v12M16 32l4 4 4-4"/>',
+  8: '<ellipse cx="20" cy="6" rx="6" ry="2"/><circle cx="20" cy="13" r="4"/><path d="M13 36c0-10 2-20 7-26 5 6 7 16 7 26z"/><path d="M20 22v6"/>',
+  9: '<circle cx="20" cy="12" r="5"/><path d="M13 18c-1 8 1 14 7 18 6-4 8-10 7-18z"/><path d="M14 23l12 4M14 29l11-4"/>',
+  10: '<path d="M8 12c2-5 9-4 9 0s-3 3-2 6-8 1-7-6z"/><path d="M21 19c2-5 9-4 9 0s-3 3-2 6-8 1-7-6z"/><path d="M10 26c2-5 9-4 9 0s-3 3-2 6-8 1-7-6z"/>',
+  11: '<path d="M6 28c0-6 6-10 14-10 5 0 8 4 10 8l4 2-4 2H8c-1 0-2-1-2-2z"/><circle cx="26" cy="19" r="3"/><path d="M6 28c-3 0-4-3-2-5M30 26h.01"/>',
+  12: '<path d="M16 4h8v6h-8zM15 10h10"/><circle cx="20" cy="14" r="4"/><path d="M15 18h10l1 10H14zM14 24h12M16 28v8M24 28v8"/><path d="M29 6v26"/>',
+  13: '<ellipse cx="18" cy="6" rx="5" ry="1.5"/><circle cx="18" cy="11" r="4"/><path d="M12 36l2-20h8l2 20zM16 22h4"/><path d="M28 36V14M28 14c-3-1-3-4 0-5 3 1 3 4 0 5"/>',
+  14: '<path d="M17 4h6v6l3 4v20H14V14l3-4zM14 20h12"/><path d="M30 10c2 1 2 3 0 4M32 6c3 2 3 6 0 8"/>',
+  15: '<path d="M14 9c0-4 12-4 12 0h3"/><circle cx="20" cy="12" r="4"/><path d="M15 16h10l1 9H14zM14 25h12l-1 4h-4v-2h-2v2h-4zM16 29v7M24 29v7"/>',
+  16: '<path d="M20 12c-2-4-12-4-12 6s8 14 12 14 12-4 12-14-10-10-12-6z"/><path d="M20 12v20"/>',
+  17: '<path d="M22 4L12 22h8l-4 14 12-20h-8z"/>',
+  18: '<path d="M20 5c-5 9-10 14-10 20a10 10 0 0 0 20 0c0-6-5-11-10-20z"/><path d="M15 26a5 5 0 0 0 4 5"/>',
+  19: '<circle cx="20" cy="20" r="13"/><path d="M13 16c1-2 3-2 4 0M23 16c1-2 3-2 4 0"/><path d="M12 22h16c0 5-4 8-8 8s-8-3-8-8z"/>',
+  20: '<ellipse cx="14" cy="13" rx="5" ry="6"/><ellipse cx="26" cy="11" rx="5" ry="6"/><path d="M14 19l2 17M26 17l-4 19"/><path d="M8 30l2 2M32 28l-2 3M30 34h3"/>',
+  21: '<circle cx="20" cy="7" r="3.5"/><path d="M15 12c0 6 3 8 3 12l-3 12M25 12c0 6-3 8-3 12l3 12M15 12h10M15 13l-5 6M25 13l5-6"/>',
+  22: '<circle cx="20" cy="20" r="13"/><path d="M12 15l6 4M18 15l-6 4M22 15l6 4M28 15l-6 4"/><path d="M13 27c2-2 4 2 7 0s5 2 7 0"/>',
+  23: '<circle cx="20" cy="20" r="13"/><circle cx="15" cy="17" r="1.5"/><circle cx="25" cy="17" r="2.5"/><path d="M14 25h12"/><path d="M18 25v4a2 2 0 0 0 4 0v-4"/>',
+  24: '<path d="M8 18c0-6 24-6 24 0zM8 18h24l-3 4H11z"/><path d="M20 26l4 2v5l-4 3-4-3v-5z"/>',
+  26: '<circle cx="20" cy="13" r="5"/><circle cx="20" cy="6" r="2.5"/><path d="M12 36c0-8 3-14 8-14s8 6 8 14"/>',
+  27: '<path d="M9 16h22l-2 16c0 2-2 3-4 3H15c-2 0-4-1-4-3z"/><ellipse cx="20" cy="16" rx="11" ry="2.5"/><path d="M31 20c4 0 4 7 0 7"/>',
+  28: '<circle cx="14" cy="23" r="7"/><circle cx="26" cy="23" r="7"/><path d="M14 16c0-3 2-5 4-6M26 16c0-3-2-5-4-6"/>',
+  29: '<circle cx="14" cy="9" r="4"/><path d="M8 36V20c0-4 12-4 12 0v16M14 24v12"/><circle cx="28" cy="20" r="3"/><path d="M24 36v-9c0-3 8-3 8 0v9"/>',
+  30: '<path d="M14 4l6 12 6-12"/><circle cx="20" cy="25" r="9"/><path d="M20 20l1.5 3h3l-2.5 2 1 3-3-2-3 2 1-3-2.5-2h3z"/>',
+  31: '<path d="M6 20L20 8l14 12M10 17v17h20V17"/><path d="M17 34v-8h6v8"/>',
+  32: '<path d="M6 22c4-8 8-8 12 0s8 8 12 0l4-2"/><path d="M6 26c4-8 8-8 12 0s8 8 12 0l4 2"/><path d="M31 23h.01"/>',
+  33: '<path d="M20 4v32M12 13h16M16 36h8"/>',
+  34: '<path d="M24 34v-6c4 0 6-2 6-5l2-1-2-4c0-8-5-12-11-12-7 0-11 5-11 11 0 4 2 7 5 9v8"/>',
+  35: '<path d="M8 22c0-6 5-10 11-10 3-4 9-4 10 0l3 1-3 2c0 7-5 12-12 12H6l4-3c-1-1-2-1-2-2z"/><path d="M14 22c3 3 8 3 10 0M26 13h.01M16 32v4M20 32v4"/>',
+  36: '<path d="M20 8c6 4 12 10 12 17a12 9 0 0 1-24 0c0-7 6-13 12-17z"/><path d="M10 28c6 3 14 3 20 0M20 8V4"/>',
+  37: '<path d="M12 36l2-18c0-8 12-8 12 0l2 18z"/><path d="M16 18c0-4 8-4 8 0v3h-8z"/><path d="M17 26h6"/>',
+  38: '<path d="M10 32l14-14"/><path d="M22 14c2-6 10-8 12-6s0 10-6 12z"/><path d="M8 34l2-2"/>',
+  39: '<path d="M20 4v10"/><ellipse cx="20" cy="24" rx="7" ry="9"/><path d="M17 14h6v4h-6z"/>',
+  40: '<circle cx="20" cy="20" r="13"/><path d="M13 17h5M22 17h5"/><ellipse cx="20" cy="26" rx="3" ry="4"/><path d="M30 6h4l-4 4h4"/>',
+  41: '<path d="M24 16L35 5c0 6-3 11-8 15z"/><path d="M24 16l3 4-12 12-4-4z"/>',
+  43: '<path d="M10 4h20v22H10z"/><circle cx="20" cy="13" r="3"/><path d="M15 26c0-6 10-6 10 0"/><path d="M6 26h28M8 26v10M14 26v10M20 26v10M26 26v10M32 26v10M6 36h28"/>',
+  44: '<path d="M8 6h24v28H8zM14 6v28M20 6v28M26 6v28"/>',
+  45: '<path d="M12 6h10c0 8-1 12-5 12s-5-4-5-12zM17 18v12M13 30h8"/><path d="M28 4h3v6l2 3v21h-7V13l2-3z"/>',
+  46: '<path d="M14 10h12l-3 4c6 3 9 9 9 14 0 4-3 6-6 6H14c-3 0-6-2-6-6 0-5 3-11 9-14z"/><path d="M20 19v12M23 22c0-2-6-2-6 0s6 2 6 4-6 2-6 0"/>',
+  48: '<path d="M10 34V18a10 10 0 0 1 20 0v16l-3-3-4 3-3-3-3 3-4-3z"/><circle cx="16" cy="18" r="1.5"/><circle cx="24" cy="18" r="1.5"/><ellipse cx="20" cy="25" rx="2" ry="3"/>',
+  49: '<path d="M8 18c0-8 10-12 18-8s8 14 2 18-14 4-18 0-2-6-2-10z"/><circle cx="24" cy="20" r="3"/><path d="M12 18c2 4 6 6 10 6"/>',
+  51: '<circle cx="14" cy="14" r="8"/><path d="M14 22v14M6 36h30M26 36v-8M32 36v-6"/><circle cx="26" cy="25" r="3"/><circle cx="32" cy="28" r="2.5"/>',
+  52: '<circle cx="16" cy="9" r="4"/><path d="M9 36c0-14 2-22 7-22s7 4 7 8"/><circle cx="25" cy="19" r="3"/><path d="M20 26c2 3 8 3 9-2"/>',
+  53: '<circle cx="17" cy="9" r="4"/><path d="M15 14c-3 2-4 10-3 14l2 8M19 14c2 2 4 6 4 10l-4 12M21 20l6 4M28 24v12"/>',
+  55: '<path d="M14 30V10l16-4v20M14 15l16-4"/><ellipse cx="11" cy="30" rx="3.5" ry="2.5"/><ellipse cx="27" cy="26" rx="3.5" ry="2.5"/>',
+  56: '<circle cx="26" cy="10" r="3.5"/><path d="M24 14l-8 10M20 18l8 4M16 24l-6 2M16 24l2 8M6 36h28M30 17l4-2M30 21h4"/>',
+  57: '<circle cx="15" cy="10" r="4"/><path d="M18 13c6 0 10 4 9 10l-3 2h-8l-2 11M22 25l2 11M12 18l-3 8"/>',
+  58: '<path d="M8 14l12-6 12 6v14l-12 6-12-6zM8 14l12 6 12-6M20 20v14M14 11l12 6"/>',
+  59: '<path d="M6 16h28v6H6zM8 22v10M12 22v10M16 22v10M20 22v10M24 22v10M28 22v10M32 22v10"/>',
+  60: '<circle cx="20" cy="20" r="13"/><path d="M13 15l4 2M27 15l-4 2M14 29c3-4 9-4 12 0M15 21v3"/>',
+  61: '<path d="M20 6c-6 0-8 4-8 7h16c0-3-2-7-8-7zM8 13h24M26 6l4-5"/><path d="M4 32l26-12 1 3-26 12zM12 29l2 4"/>',
+  62: '<path d="M14 4h12l4 10-4 22H14l-4-22z"/><path d="M20 12v12M16 16h8"/>',
+  63: '<circle cx="20" cy="11" r="4"/><path d="M16 9c-6 4-8 16-8 27h24c0-11-2-23-8-27"/><path d="M14 22c2 6 10 6 12 0"/>',
+  64: '<path d="M14 6l6 6 6-6 6 4-2 26h-6l-4-14-4 14h-6L8 10z"/><path d="M20 12v8M18 14h4"/>',
+  65: '<circle cx="20" cy="20" r="13"/><path d="M13 16c2 1 4 1 5 0M22 16c1 1 3 1 5 0M14 29c3-4 9-4 12 0"/><path d="M15 19c-1 3-2 5 0 6 2-1 1-3 0-6zM25 19c-1 3-2 5 0 6 2-1 1-3 0-6z"/>',
+  66: '<circle cx="13" cy="10" r="3.5"/><circle cx="27" cy="10" r="3.5"/><path d="M8 36l2-20h6l2 20M22 36l2-20h6l2 20"/>',
+  67: '<circle cx="15" cy="27" r="8"/><circle cx="23" cy="19" r="6"/><path d="M25 17l9-9M32 6l3 3"/><circle cx="18" cy="23" r="2"/>',
+  68: '<path d="M6 18h28c0 9-6 14-14 14S6 27 6 18z"/><path d="M14 14c-2-3 2-4 0-7M20 14c-2-3 2-4 0-7M26 14c-2-3 2-4 0-7M14 32h12"/>',
+  69: '<path d="M14 6v28M8 12l6-6 6 6M26 34V6M20 28l6 6 6-6"/>',
+  70: '<path d="M8 36V8h24v28M6 36h28"/><path d="M12 12h4v4h-4zM18 12h4v4h-4zM24 12h4v4h-4zM12 20h4v4h-4zM18 20h4v4h-4zM24 20h4v4h-4zM17 36v-7h6v7"/>',
+  71: '<path d="M8 34h24c2-4-1-7-4-7 2-4-1-7-4-7 1-4-2-7-6-7 1 3-1 5-3 6-4 0-6 4-4 7-3 1-5 4-3 8z"/>',
+  72: '<path d="M20 4l3 10 10 3-10 3-3 10-3-10-10-3 10-3z"/><path d="M31 27l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>',
+  73: '<path d="M8 36V10h24v26M6 36h28"/><path d="M18 14h4v4h4v4h-4v4h-4v-4h-4v-4h4z"/>',
+  74: '<path d="M4 34c2-14 8-24 16-24s14 10 16 24z"/><path d="M14 34c0-8 3-12 6-12s6 4 6 12"/>',
+  75: '<path d="M14 11l6-9 6 9"/><path d="M8 14c4-3 20-3 24 0l-2 10c-1 4-5 6-10 6s-9-2-10-6z"/><path d="M12 17c2-1 4-1 6 1M22 18c2-2 4-2 6-1"/><path d="M20 18l-2 8h4z"/>',
+  76: '<path d="M6 30h28v6H6zM12 30c0-4 4-6 8-6s8 2 8 6M20 24V8M20 12c-4 0-6 4-7 8M20 12c4 0 6 4 7 8"/>',
+  77: '<path d="M10 10l4 6M30 10l-4 6"/><circle cx="20" cy="22" r="10"/><path d="M15 20l4 1M25 20l-4 1M15 26c3 3 7 3 10 0M18 32l2 3 2-3"/>',
+  78: '<circle cx="20" cy="15" r="6"/><path d="M14 13c-2 6-3 14-4 22M26 13c2 6 3 14 4 22M14 13c2-6 10-6 12 0M18 18c1 1 3 1 4 0M14 36c0-6 3-9 6-9s6 3 6 9"/>',
+  79: '<path d="M10 10c4-4 16-4 20 0z"/><circle cx="20" cy="17" r="8"/><path d="M12 15h16v4H12z"/><path d="M12 36c0-7 3-10 8-10s8 3 8 10"/>',
+  80: '<path d="M6 20c4-4 8-6 10-4 2-2 4-2 4 0 0-2 2-2 4 0 2-2 6 0 10 4-4 6-9 9-14 9S10 26 6 20z"/><path d="M6 20h28"/>',
+  81: '<circle cx="14" cy="12" r="3"/><circle cx="22" cy="9" r="3"/><circle cx="27" cy="15" r="3"/><path d="M14 15l5 13M22 12l-2 16M27 18l-6 10M15 26h12l-3 10h-6z"/>',
+  82: '<path d="M4 22h32M8 22v14M32 22v14"/><ellipse cx="16" cy="19" rx="6" ry="2"/><path d="M26 12h4l-1 5h-2zM28 17v3M26 20h4"/>',
+  83: '<path d="M10 22a6 6 0 0 1 2-11 8 8 0 0 1 15-1 6 6 0 0 1 3 12z"/><path d="M13 26l-2 5M29 26l-2 5M22 24l-3 5h4l-3 5"/>',
+  84: '<path d="M8 36V18l12-8 12 8v18zM20 10V2M17 5h6"/><path d="M17 36v-8a3 3 0 0 1 6 0v8"/>',
+  85: '<path d="M20 4c2 6 10 10 10 20a10 10 0 0 1-20 0c0-5 3-8 5-10 0 4 2 6 4 6-2-6 0-12 1-16z"/><path d="M20 34c-3 0-4-3-3-6 1 1 2 2 3 1 0-2 1-4 2-5 2 3 2 9-2 10z"/>',
+  86: '<path d="M6 14l2-8h24l2 8zM6 14c0 2 3 3 4 0 1 3 4 3 5 0 1 3 4 3 5 0 1 3 4 3 5 0 1 3 4 3 5 0"/><path d="M8 17v19h24V17M12 36V24h6v12M22 22h7v7h-7z"/>',
+  87: '<ellipse cx="20" cy="22" rx="6" ry="9"/><circle cx="20" cy="11" r="3"/><path d="M14 18l-6-3M14 22H7M14 26l-6 3M26 18l6-3M26 22h7M26 26l6 3M19 8l-2-4M21 8l2-4"/>',
+  88: '<path d="M20 4v4M17 8h6"/><path d="M18 8c-1 3 0 5-1 7-5 2-8 7-8 12a11 9 0 0 0 22 0c0-5-3-10-8-12-1-2 0-4-1-7"/><path d="M15 16h10"/>',
+  89: '<path d="M12 14c0-6 4-9 8-9s8 3 8 9l-3 1H15z"/><circle cx="20" cy="13" r="3.5"/><path d="M13 36l3-17h8l3 17M29 22v14M26 22h3"/>',
+  3: '<path d="M14 14l2-6 3 4h2l3-4 2 6"/><circle cx="20" cy="17" r="6"/><path d="M15 22c-4 4-5 10-3 14h16c2-4 1-10-3-14"/><path d="M28 34c5 0 7-3 6-7"/><path d="M18 16.5h.01M22 16.5h.01M19 19.5l1 .8 1-.8"/>',
+  4: '<ellipse cx="20" cy="22" rx="12" ry="8"/><ellipse cx="7" cy="20" rx="2.5" ry="3"/><path d="M10 15l2-4 3 3"/><path d="M13 29v5M17 30v4M24 30v4M28 29v5"/><path d="M32 20c3-2 4 1 2 2s-1 3 1 2"/><path d="M12 19h.01M6.2 19.5h.01M7.8 19.5h.01"/>',
+  5: '<path d="M13 36v-8l-5-7c-1-2 1-3 2-2l4 4V9c0-2 3-2 3 0v10V6c0-2 3-2 3 0v13V8c0-2 3-2 3 0v12v-8c0-2 3-2 3 0v13c0 5-2 8-4 11z"/>',
+  7: '<path d="M14 8h12M15 8c0 3-3 4-3 8 0 6 2 12 4 16h8c2-4 4-10 4-16 0-4-3-5-3-8"/><path d="M13 18h14M14 26h12"/>',
+  25: '<path d="M20 4l-6 8h3l-6 8h4l-7 9h24l-7-9h4l-6-8h3z"/><path d="M18 29v6h4v-6M20 1.5v3"/>',
+  42: '<path d="M13 34h14l-2-12h-10z"/><path d="M15 22l1-4h8l1 4"/><path d="M14 18l2-10h8l2 10"/><path d="M26 11h3c2 0 2 6-1 8"/><path d="M19 8V6h2v2"/>',
+  47: '<path d="M10 20c0-7 4-12 10-12s10 5 10 12c0 4-2 6-4 7v5h-12v-5c-2-1-4-3-4-7z"/><circle cx="15.5" cy="20" r="2.5"/><circle cx="24.5" cy="20" r="2.5"/><path d="M20 23l-1.5 3h3z"/><path d="M17 32v-3M20 32v-3M23 32v-3"/>',
+  50: '<path d="M6 26c0-8 6-12 14-12s14 4 14 12c0 3-2 4-4 4H10c-2 0-4-1-4-4z"/><path d="M12 19l3 4M18 17l3 4M24 18l3 4"/>',
+  54: '<path d="M13 28V10c0-1 1-2 2-2h10c1 0 2 1 2 2v18"/><path d="M6 28c0 2 4 3 14 3s14-1 14-3-4-2-7-2H13c-3 0-7 0-7 2z"/><path d="M13 23h14"/>',
+  90: '<circle cx="20" cy="20" r="13"/><circle cx="15" cy="17" r="2.5"/><circle cx="25" cy="17" r="2.5"/><ellipse cx="20" cy="27" rx="3" ry="4"/><path d="M11 9l4 3M29 9l-4 3"/>'
+};
+let modoFigure = 'emoji';
+try { modoFigure = localStorage.getItem('figure') || 'emoji'; } catch (e) {}
+function mostraFigure() {
+  for (let n = 1; n <= 90; n++) {
+    const f = $('t' + n).querySelector('.fig');
+    if (modoFigure === 'emoji') f.textContent = EMOJI[n];
+    else if (modoFigure === 'disegni') f.innerHTML = `<svg viewBox="0 0 40 40">${DISEGNI[n]}</svg>`;
+    else f.textContent = '';
+  }
+  tab.classList.toggle('emoji', modoFigure === 'emoji');
+}
+document.querySelectorAll('[name=figure]').forEach(r => {
+  r.checked = r.value === modoFigure;
+  r.onchange = () => {
+    modoFigure = r.value;
+    try { localStorage.setItem('figure', modoFigure); } catch (e) {}
+    mostraFigure();
+  };
+});
+$('impostazioni').onclick = () => $('pannello').showModal();
+mostraFigure();
+
+function aggiornaContatore() { $('contatore').textContent = `Estratti: ${drawn.length} / 90`; }
+
+$('estrai').onclick = () => {
+  if (drawn.length === 90) return;
+  const btn = $('estrai'), cesto = $('panariello'), tomb = $('estratto'), sm = $('smorfia');
+  const n = drawNumber(), mio = ++giro; // estratto subito: una "Nuova partita" durante l'animazione lo annulla via giro
+  const lento = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  btn.disabled = true;
+  tomb.classList.add('vuoto'); sm.textContent = ''; sm.classList.remove('svela');
+  cesto.classList.remove('giu', 'sottosopra', 'scuoti', 'torna'); void cesto.offsetWidth; cesto.classList.add('giu');
+  const dopo = (ms, fn) => setTimeout(() => { if (mio === giro) fn(); }, lento ? ms : 0);
+  dopo(600, () => {
+    cesto.classList.replace('giu', 'sottosopra'); cesto.classList.add('scuoti');
+    if (lento) suonaPanariello(1.6);
+    dopo(1600, () => {
+      cesto.classList.remove('scuoti');
+      tomb.querySelectorAll('.faccia').forEach(f => { f.textContent = n; f.classList.toggle('sotto', n === 6 || n === 9); });
+      tomb.classList.remove('vuoto', 'pop'); void tomb.offsetWidth; tomb.classList.add('pop');
+      suonaCaduta(lento ? .7 : 0);
+      dopo(1000, () => {
+        cesto.classList.replace('sottosopra', 'torna');
+        sm.textContent = SMORFIA[n]; sm.classList.toggle('lunga', SMORFIA[n].length > 19); sm.classList.add('svela');
+        $('t' + n).classList.add('uscito');
+        aggiornaContatore();
+        if (drawn.length === 90) mostraPremio();
+        else btn.disabled = false;
+      });
+    });
+  });
+};
+let giro = 0;
+
+// Suoni generati al volo: rumore filtrato = legno che sbatte; oscillatori = fanfara.
+let audio = null, suoniAttivi = true;
+try { suoniAttivi = localStorage.getItem('suoni') !== 'no'; } catch (e) {}
+$('suoni').checked = suoniAttivi;
+$('suoni').onchange = () => {
+  suoniAttivi = $('suoni').checked;
+  try { localStorage.setItem('suoni', suoniAttivi ? 'si' : 'no'); } catch (e) {}
+};
+function ctx() {
+  if (!suoniAttivi) return null;
+  try { audio = audio || new AudioContext(); } catch (e) { return null; }
+  if (audio.state === 'suspended') audio.resume();
+  return audio;
+}
+function toc(a, t, freq, vol, dur = .04) {
+  const len = Math.ceil(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3;
+  const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 6; g.gain.value = vol;
+  src.connect(f).connect(g).connect(a.destination); src.start(t);
+}
+function suonaPanariello(secondi) { // tanti tombolini che sbattono, più fitti a metà scossa
+  const a = ctx(); if (!a) return;
+  for (let i = 0; i < secondi * 40; i++) {
+    const x = Math.random();
+    toc(a, a.currentTime + x * secondi, 1600 + Math.random() * 2200, .12 + .3 * Math.sin(Math.PI * x) * Math.random());
+  }
+}
+function suonaCaduta(dopoSecondi) { // il tombolino tocca il tavolo e rimbalza
+  const a = ctx(); if (!a) return;
+  toc(a, a.currentTime + dopoSecondi, 1100, .9, .07);
+  toc(a, a.currentTime + dopoSecondi + .16, 1300, .4, .05);
+}
+function nota(a, f, t, durata, vol = .25) {
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = 'triangle'; o.frequency.value = f;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + durata);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + durata + .05);
+}
+// "La cucaracha" (canzone popolare), solo per la Tombola: [frequenza, durata in ottavi], 0 = pausa.
+const CUCARACHA = [
+  [[523, 1], [523, 1], [523, 1], [698, 3], [880, 2], [0, 2], [523, 1], [523, 1], [523, 1], [698, 3], [880, 2], [0, 2]], // la cucaracha, la cucaracha
+  [[698, 1], [698, 1], [659, 1], [659, 1], [587, 1], [587, 1], [523, 4], [0, 2]],                                     // ya no puede caminar
+  [[523, 1], [523, 1], [523, 1], [659, 3], [784, 2], [0, 2], [523, 1], [523, 1], [523, 1], [659, 3], [784, 2], [0, 2]], // porque no tiene, porque le falta
+  [[1047, 2], [1175, 1], [1047, 1], [932, 1], [880, 1], [784, 1], [698, 4]]                                            // marihuana que fumar
+];
+function suonaFanfara(livello) {
+  const a = ctx(); if (!a) return;
+  let t = a.currentTime;
+  if (livello < 4) { // da ambo a cinquina: motivo che sale di tono a ogni giro + tamburello, poi accordo; dura quanto la festa
+    const motivo = [523, 659, 784, 659, 784, 1047], passo = .18, toni = [0, 5, 7, 12, 14];
+    const giri = Math.max(2, Math.round((LIVELLI[livello].dur / 1000 - 1.3) / (motivo.length * passo)));
+    for (let g = 0; g < giri; g++) {
+      const k = 2 ** (toni[g % toni.length] / 12);
+      motivo.forEach((f, i) => { nota(a, f * k, t + i * passo, passo + .1, .2); toc(a, t + i * passo, 6000, i % 3 ? .08 : .18, .05); });
+      t += motivo.length * passo;
+    }
+    const k = 2 ** (toni[(giri - 1) % toni.length] / 12);
+    [523, 659, 784, 1047].forEach(f => nota(a, f * k, t, 1.3, .13));
+    return;
+  }
+  // Tombola: tutta la strofa della cucaracha due volte, la seconda un tono sopra
+  const note = CUCARACHA.flat(), u = .13;
+  for (let v = 0; v < 2; v++) {
+    const k = 2 ** (v * 2 / 12);
+    note.forEach(([f, d], i) => {
+      if (f) { nota(a, f * k, t, d * u + .08, .2); toc(a, t, 6000, i % 2 ? .07 : .16, .05); }
+      t += d * u;
+    });
+  }
+}
+
+// Festa che cresce col premio: ambo, terno, quaterna, cinquina, tombola.
+// cor = coriandoli iniziali, dur = ms, fuochi = ogni quanti ms un fuoco d'artificio (0 = niente), piu = coriandoli aggiunti per fotogramma
+const LIVELLI = [
+  { cor: 90, dur: 3500, fuochi: 0, piu: 1, scritta: '4.5rem' },
+  { cor: 140, dur: 4500, fuochi: 0, piu: 1, scritta: '5.5rem' },
+  { cor: 200, dur: 5500, fuochi: 0, piu: 2, scritta: '6.8rem' },
+  { cor: 280, dur: 7000, fuochi: 0, piu: 3, scritta: '8rem' },
+  { cor: 220, dur: 20000, fuochi: 350, piu: 4, scritta: '' } // la Tombola usa la classe .super
+];
+function festa(nome) {
+  const livello = Math.max(0, PREMI.indexOf(nome)), L = LIVELLI[livello], grande = livello === 4;
+  const ann = $('annuncio');
+  ann.textContent = nome + '!';
+  ann.style.fontSize = L.scritta;
+  ann.classList.toggle('super', grande);
+  const ridotto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  ann.style.animation = 'none'; void ann.offsetWidth; // senza questo l'animazione non riparte e la scritta sparisce subito
+  ann.style.animation = ridotto ? '' : grande
+    ? `entra 1.2s ease-out, pulsa .6s ease-in-out 1.2s ${Math.floor((L.dur - 2000) / 600)} alternate, sfuma .8s ease-in ${(L.dur - 800) / 1000}s forwards`
+    : `annuncio ${L.dur}ms ease-out forwards`;
+  ann.classList.remove('via'); void ann.offsetWidth; ann.classList.add('via');
+  suonaFanfara(livello);
+  if (ridotto) return;
+  const cv = $('festa'), c = cv.getContext('2d'), W = cv.width = innerWidth, H = cv.height = innerHeight;
+  const colori = ['#c62a20', '#d81b60', '#f2c14e', '#2f6b2f', '#1e5aa8', '#ffffff'];
+  const col = () => colori[Math.floor(Math.random() * colori.length)];
+  const coriandolo = () => ({ x: Math.random() * W, y: -20 - Math.random() * H * .25, vx: -2 + Math.random() * 4,
+    vy: 2 + Math.random() * 4, r: Math.random() * 6, vr: -.2 + Math.random() * .4, w: 6 + Math.random() * 6, col: col() });
+  const pezzi = Array.from({ length: L.cor }, coriandolo);
+  const scintille = [], durata = L.dur, inizio = performance.now();
+  let prossimoFuoco = L.fuochi ? 300 : Infinity;
+  function fuoco() { // esplosione: 70 scintille in cerchio + il botto
+    const x = W * (.15 + Math.random() * .7), y = H * (.12 + Math.random() * .4), cc = col();
+    for (let i = 0; i < 70; i++) {
+      const ang = Math.PI * 2 * i / 70, v = 2 + Math.random() * 3.5;
+      scintille.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, vita: 1, col: cc });
+    }
+    const a = ctx(); if (a) toc(a, a.currentTime, 180 + Math.random() * 120, 1, .35);
+  }
+  (function frame(t) {
+    const passato = t - inizio;
+    c.clearRect(0, 0, W, H);
+    if (passato < durata - 1500) {
+      if (passato > prossimoFuoco) { fuoco(); prossimoFuoco = passato + L.fuochi + Math.random() * 400; }
+      if (pezzi.length < 600) for (let i = 0; i < L.piu; i++) pezzi.push(coriandolo());
+    }
+    for (const q of pezzi) {
+      if (q.y > H + 20 && passato < durata - 1500) Object.assign(q, coriandolo());
+      q.x += q.vx; q.y += q.vy; q.r += q.vr; q.vy += .03;
+      c.save(); c.translate(q.x, q.y); c.rotate(q.r); c.fillStyle = q.col; c.fillRect(-q.w / 2, -q.w / 4, q.w, q.w / 2); c.restore();
+    }
+    for (const s of scintille) {
+      if (s.vita <= 0) continue;
+      s.x += s.vx; s.y += s.vy; s.vy += .05; s.vx *= .98; s.vita -= .012;
+      c.globalAlpha = Math.max(0, s.vita); c.fillStyle = s.col; c.beginPath(); c.arc(s.x, s.y, 2.5, 0, Math.PI * 2); c.fill();
+    }
+    c.globalAlpha = 1;
+    if (passato < durata) requestAnimationFrame(frame); else c.clearRect(0, 0, W, H);
+  })(inizio);
+}
+
+const PREMI = ['Ambo', 'Terno', 'Quaterna', 'Cinquina', 'Tombola'];
+let premio = 0;
+// a fine partita (tombola assegnata o 90 numeri usciti) Estrai lascia il posto a "Nuova partita"
+function mostraPremio() {
+  const assegnatiTutti = premio >= PREMI.length, fine = assegnatiTutti || drawn.length === 90;
+  if (!assegnatiTutti) $('premio-nome').textContent = PREMI[premio];
+  $('premio').hidden = assegnatiTutti;
+  $('assegnato').disabled = assegnatiTutti;
+  $('annulla-premio').disabled = premio === 0;
+  $('annulla-premio').textContent = premio ? `Annulla il premio: ${PREMI[premio - 1]}` : "Annulla l'ultimo premio";
+  $('estrai').hidden = fine;
+  $('rigioca').hidden = !fine;
+}
+$('annulla-premio').onclick = () => { if (premio > 0) { premio--; mostraPremio(); } }; // per un premio assegnato per errore
+$('assegnato').onclick = () => { if (premio < PREMI.length) festa(PREMI[premio]); premio++; mostraPremio(); };
+
+let confermaTimer = null;
+$('nuova').onclick = () => {
+  const btn = $('nuova');
+  if (!confermaTimer) {
+    btn.classList.add('conferma'); btn.textContent = 'Sicuro? Clicca di nuovo';
+    confermaTimer = setTimeout(annullaConferma, 3000);
+    return;
+  }
+  annullaConferma();
+  $('pannello').close();
+  nuovaPartita();
+};
+$('rigioca').onclick = () => nuovaPartita(); // a partita finita non serve la conferma
+function nuovaPartita() {
+  resetGame(); giro++; premio = 0; mostraPremio();
+  $('panariello').classList.remove('giu', 'sottosopra', 'scuoti', 'torna');
+  $('estratto').classList.add('vuoto'); $('estratto').querySelectorAll('.faccia').forEach(f => { f.textContent = ''; });
+  $('smorfia').textContent = '';
+  document.querySelectorAll('#tabellone .uscito').forEach(s => s.classList.remove('uscito'));
+  aggiornaContatore();
+  $('estrai').disabled = false;
+  $('estrai').focus();
+}
+function annullaConferma() {
+  clearTimeout(confermaTimer); confermaTimer = null;
+  $('nuova').classList.remove('conferma'); $('nuova').textContent = 'Ricomincia la partita';
+}
+
+// il cursore sparisce dopo 2 s di mouse fermo e torna appena lo muovi
+let cursoreTimer;
+addEventListener('mousemove', () => {
+  document.body.classList.remove('senza-cursore');
+  clearTimeout(cursoreTimer);
+  cursoreTimer = setTimeout(() => document.body.classList.add('senza-cursore'), 2000);
+});
+
+addEventListener('beforeunload', e => { if (drawn.length) { e.preventDefault(); e.returnValue = ''; } });
+
+</script>
+</body>
+</html>
